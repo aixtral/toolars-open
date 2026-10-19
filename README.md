@@ -2,6 +2,9 @@
 
 [![Privacy proof](https://github.com/aixtral/toolars-open/actions/workflows/privacy-proof.yml/badge.svg)](https://github.com/aixtral/toolars-open/actions/workflows/privacy-proof.yml)
 
+Use [Toolars online](https://toolars.com/) for PDF, image, text,
+and developer tools directly in your browser.
+
 This directory is the source of truth for the code Toolars publishes publicly.
 It is assembled into a distributable tree by `scripts/export-open-source.mjs`
 in the private repository; nothing here is built or bundled into the website.
