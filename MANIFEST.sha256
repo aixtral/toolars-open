@@ -1,7 +1,7 @@
 # Toolars open-source distribution manifest
-# generated: 2026-11-26T15:08:51.848Z
+# generated: 2026-11-26T17:11:03.754Z
 # files: 66
-# bytes: 533124
+# bytes: 533057
 # canonical harness: scripts/capture-privacy-proof.mjs
 # harness patches: usage-header, configuration-block, fixture-path, harness-metadata, crypto-import
 
@@ -29,7 +29,7 @@ b6db198713b0ef5eee33efdc00693e7e8d6837250fd0b7b362534ffb89f2ad81  packages/cli/L
 6d4aa3e95b5063ae9d9115cca9a674eebe5471066cf01ea226e249eaae293fbf  packages/cli/build.mjs
 4a0c09da3ed51f0e3166f9ae60b1bcc9bacbfe3ac5e7492ad38925a9b9e681ed  packages/cli/dist/cli.mjs
 3825fdc1c12b59e8a7035d0bd16e82d8c1aa3bf0a57ced4fbc5d0b2bf4ef8803  packages/cli/dist/mcp.mjs
-4e5ae61ee6e56aef130bceeacc605692822cebe296673c30625bbd352d25330b  packages/cli/package.json
+d9f872eab19fca281b0029a6b7c1d45a9e25fc95e145321bde748cfd26ec62cc  packages/cli/package.json
 092e949a73adf4479045a194f84cdbd56b6ac338a21a0bed76c3d472bfe5c1d1  packages/cli/src/cli.integration.test.ts
 b914b08bcc9e159f2f2b5cc527cfa1597024f9f1023d86abd24bcec85a52585d  packages/cli/src/cli.ts
 43892a259766b0bf2e1917005387be3b4df8dbf6096965ba2a70feb368a593e5  packages/cli/src/core.test.ts
@@ -70,4 +70,4 @@ a73509db8482820cb70a6286d468c27fafcea7bd0d90c967fdf0b23d35b3e7ff  packages/local
 2d7537fd8b47af7f6027b895ed099fe1cba37f369f8b229bc2d7da10ff3ae074  packages/local-tools/test/interfaces.test.mjs
 e004d11f015d3bbb133cd0411a44d3a534d50f35deba1b7abb62cb84a0271917  packages/local-tools/vendor/features/tool-runtime/native-coding/definitions.ts
 acadd29623ccdec1c1bb18fc28a3246fdebde62e7b21e4c10638e5ef6940d43e  packages/local-tools/vendor/features/tool-runtime/native-coding/json-tree.ts
-aedf5f022dd1d2365e4884469e3eb2145b497517aba77a735172728ffb1aeda0  server.json
+c78a2f1d68fed3946c929fd90fead2a55203e61055483c122c410089759fcd42  server.json

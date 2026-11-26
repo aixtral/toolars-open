@@ -1,8 +1,8 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.aixtral/toolars",
   "title": "Toolars",
-  "description": "Local-first dev utilities: hash, base64, JWT, UUID, cron, URL codec, prompt sanitizer, LLM token counter, and JSON to TypeScript/Zod. No network or telemetry.",
+  "description": "Local-first dev CLI/MCP: hash, base64, JWT, UUID, cron, prompt sanitizer, tokens, JSON->TS/Zod.",
   "repository": {
     "url": "https://github.com/aixtral/toolars-open",
     "source": "github"

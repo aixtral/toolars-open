@@ -8,8 +8,8 @@
     "node": ">=20.0.0"
   },
   "bin": {
-    "toolars": "./dist/cli.mjs",
-    "toolars-mcp": "./dist/mcp.mjs"
+    "toolars": "dist/cli.mjs",
+    "toolars-mcp": "dist/mcp.mjs"
   },
   "files": [
     "dist",
