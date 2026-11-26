@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=24.15.0 <25"
+    "node": ">=20.0.0"
   },
   "exports": "./src/core.mjs",
   "bin": {

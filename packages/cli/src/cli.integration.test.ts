@@ -305,4 +305,35 @@ describe("toolars CLI (integration, spawns the built bin)", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("runs sanitize, tokens, and json-to-types commands locally", async () => {
+    const sanitized = await runCli([
+      "sanitize",
+      "Email alice@example.com from 10.0.0.42",
+    ]);
+    expect(sanitized.code).toBe(0);
+    expect(sanitized.stdout).toContain("<EMAIL_1>");
+    expect(sanitized.stdout).toContain("<IPV4_1>");
+    expect(sanitized.stdout).not.toContain("alice@example.com");
+
+    const tokens = await runCli(["tokens", "Hello Toolars 本地", "--json"]);
+    expect(tokens.code).toBe(0);
+    const parsedTokens = JSON.parse(tokens.stdout) as {
+      estimatedTokens: number;
+      cjkCharacters: number;
+    };
+    expect(parsedTokens.estimatedTokens).toBeGreaterThan(0);
+    expect(parsedTokens.cjkCharacters).toBe(2);
+
+    const types = await runCli([
+      "json-to-types",
+      '{"id":1,"ok":true}',
+      "--format",
+      "zod",
+      "--root",
+      "Health",
+    ]);
+    expect(types.code).toBe(0);
+    expect(types.stdout).toContain("export const HealthSchema = z.object(");
+  });
 });

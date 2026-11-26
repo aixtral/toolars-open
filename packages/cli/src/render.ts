@@ -7,7 +7,10 @@ import type {
   Base64Output,
   HashOutput,
   IdentifiersOutput,
+  JsonToTypesOutput,
   JwtDecodeOutput,
+  SanitizeOutput,
+  TokenEstimate,
 } from "./core";
 
 /**
@@ -65,4 +68,28 @@ export function renderCron(output: CronOutput): string {
     ...output.nextRuns.map((run) => `${run.iso} | ${run.zoned}`),
   ];
   return lines.join("\n");
+}
+
+export function renderSanitize(output: SanitizeOutput): string {
+  return output.sanitized;
+}
+
+export function renderTokens(output: TokenEstimate): string {
+  return [
+    `estimated_tokens: ${output.estimatedTokens}`,
+    `characters: ${output.characters}`,
+    `bytes_utf8: ${output.bytesUtf8}`,
+    `words: ${output.words}`,
+    `lines: ${output.lines}`,
+    `cjk_characters: ${output.cjkCharacters}`,
+    `code_symbols: ${output.codeSymbols}`,
+    ...output.windows.map(
+      (win) =>
+        `window_${win.id} (${win.label}): ${win.exceeds ? ">100%" : `${win.percentUsed.toFixed(1)}%`}`,
+    ),
+  ].join("\n");
+}
+
+export function renderJsonToTypes(output: JsonToTypesOutput): string {
+  return output.value;
 }

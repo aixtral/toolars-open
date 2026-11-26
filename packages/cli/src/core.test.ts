@@ -12,9 +12,12 @@ import {
   base64Transform,
   cronExplain,
   decodeJwtToken,
+  estimateTokensOp,
   generateIdentifiersOp,
   hashSha256,
   hashText,
+  jsonToTypesOp,
+  sanitizePromptLogOp,
   timestampConvert,
   urlTransform,
   type HashAlgorithm,
@@ -495,6 +498,55 @@ describe("urlTransform (reuses the site url-encoder-decoder core)", () => {
     expect(urlTransform("%ZZ", "decode-component")).toEqual({
       ok: false,
       code: "MALFORMED_URL_ENCODING",
+    });
+  });
+});
+
+describe("ai-dev cores (reuses the site ai-dev runtime)", () => {
+  it("redacts secrets, tokens, emails, and IPv4 without echoing raw values", () => {
+    const res = sanitizePromptLogOp(
+      "Contact alice@example.com from 10.0.0.42 with Bearer abcdef1234567890xyz",
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.data.totalRedactions).toBe(3);
+    expect(res.data.sanitized).not.toContain("alice@example.com");
+    expect(res.data.sanitized).not.toContain("10.0.0.42");
+    expect(res.data.sanitized).not.toContain("abcdef1234567890xyz");
+    expect("entries" in res.data).toBe(false);
+  });
+
+  it("estimates multilingual tokens and context windows", () => {
+    const res = estimateTokensOp("Hello Toolars 本地工具箱 { a: 1 }");
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.data.estimatedTokens).toBeGreaterThan(0);
+    expect(res.data.cjkCharacters).toBe(5);
+    expect(res.data.windows).toHaveLength(3);
+  });
+
+  it("converts JSON to TypeScript interface and Zod schema", () => {
+    const ts = jsonToTypesOp('{"id":1,"name":"Toolars"}', {
+      rootName: "Item",
+      format: "typescript",
+      exportKeyword: true,
+    });
+    expect(ts.ok).toBe(true);
+    if (ts.ok) {
+      expect(ts.data.value).toContain("export interface Item");
+    }
+    const zod = jsonToTypesOp('{"id":1,"tags":["local"]}', {
+      rootName: "Item",
+      format: "zod",
+      exportKeyword: false,
+    });
+    expect(zod.ok).toBe(true);
+    if (zod.ok) {
+      expect(zod.data.value).toContain("const ItemSchema = z.object(");
+    }
+    expect(jsonToTypesOp("{bad json}")).toEqual({
+      ok: false,
+      code: "INVALID_JSON",
     });
   });
 });

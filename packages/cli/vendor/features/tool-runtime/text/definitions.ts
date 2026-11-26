@@ -1,3 +1,4 @@
+import type { WhitespaceOptions, SlugOptions } from "./content-options";
 import type { ToolPrivacyContract } from "@/domain/privacy/types";
 
 export const LOCAL_TEXT_PRIVACY = {
@@ -24,7 +25,9 @@ export type CaseOperation =
   | "camel"
   | "pascal"
   | "snake"
-  | "kebab";
+  | "kebab"
+  | "alternating"
+  | "inverse";
 
 export type WhitespaceOperation =
   "collapse-spaces" | "collapse-all" | "remove-blank-lines" | "trim-lines";
@@ -47,6 +50,9 @@ export type TextOperation = TextOperationBySlug[TextToolSlug];
 export type TextRuntimeInput<S extends TextToolSlug = TextToolSlug> = Readonly<{
   value: string;
   operation: TextOperationBySlug[S];
+  contentLocale?: string;
+  whitespaceOptions?: WhitespaceOptions;
+  slugOptions?: SlugOptions;
 }>;
 
 export type TextRuntimeOutput = Readonly<{
@@ -116,6 +122,8 @@ const caseConverter = {
       value: "kebab",
       sample: "BrowserFirst tool runtime",
     },
+    { value: "alternating", sample: "Browser tools preserve Unicode" },
+    { value: "inverse", sample: "Toolars Works WITH Unicode" },
   ],
 } as const satisfies TextToolDefinition<"case-converter">;
 

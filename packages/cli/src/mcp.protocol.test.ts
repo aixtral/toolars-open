@@ -137,6 +137,9 @@ describe("MCP stdio server", () => {
       "toolars_cron_explain",
       "toolars_url_encode",
       "toolars_url_decode",
+      "toolars_prompt_log_sanitize",
+      "toolars_token_count",
+      "toolars_json_to_types",
     ]);
     for (const tool of tools) {
       expect(tool.description).toEqual(expect.any(String));
@@ -395,5 +398,58 @@ describe("MCP stdio server", () => {
     const text = (responses[1]!.result as { content: { text: string }[] })
       .content[0]!.text;
     expect(text).toContain("2024-01-01T09:00:00.000Z");
+  });
+
+  it("handles prompt sanitization, token counting, and JSON-to-types over MCP", async () => {
+    const client = server();
+    client.send(INITIALIZE);
+    client.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+    client.send({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: {
+        name: "toolars_prompt_log_sanitize",
+        arguments: { text: "User alice@example.com on 10.0.0.42" },
+      },
+    });
+    client.send({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: {
+        name: "toolars_token_count",
+        arguments: { text: "Hello Toolars 本地" },
+      },
+    });
+    client.send({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: {
+        name: "toolars_json_to_types",
+        arguments: {
+          text: '{"id":1,"name":"Toolars"}',
+          format: "typescript",
+          rootName: "Payload",
+        },
+      },
+    });
+
+    const { responses } = await client.finish();
+    const sanitizeText = (
+      responses[1]!.result as { content: { text: string }[] }
+    ).content[0]!.text;
+    expect(sanitizeText).toContain("<EMAIL_1>");
+    expect(sanitizeText).toContain("<IPV4_1>");
+
+    const tokenText = (responses[2]!.result as { content: { text: string }[] })
+      .content[0]!.text;
+    expect(tokenText).toContain("estimated_tokens:");
+    expect(tokenText).toContain("cjk_characters: 2");
+
+    const typesText = (responses[3]!.result as { content: { text: string }[] })
+      .content[0]!.text;
+    expect(typesText).toContain("export interface Payload");
   });
 });

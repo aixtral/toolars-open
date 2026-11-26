@@ -8,20 +8,27 @@ import {
   base64Transform,
   cronExplain,
   decodeJwtToken,
+  estimateTokensOp,
   generateIdentifiersOp,
   hashText,
+  jsonToTypesOp,
+  sanitizePromptLogOp,
   timestampConvert,
   urlTransform,
   type CoreResult,
   type HashAlgorithm,
+  type TypeOutputFormat,
   type UrlOperation,
 } from "./core";
 import {
   renderCron,
   renderHash,
   renderIdentifiers,
+  renderJsonToTypes,
   renderJwt,
+  renderSanitize,
   renderTimestamp,
+  renderTokens,
   renderValue,
 } from "./render";
 
@@ -352,6 +359,101 @@ function defineTools(now: () => number): readonly ToolDefinition[] {
         return urlTransform(args.text as string, mode as UrlOperation);
       },
       render: (data) => renderValue(data as never),
+      idempotent: true,
+    },
+    {
+      name: "toolars_prompt_log_sanitize",
+      description: `Redact API keys, private key blocks, JWTs, Bearer tokens, emails, IPv4 addresses, and secret query parameters from logs or prompts using deterministic placeholders, identical to the Toolars prompt-log-sanitizer web tool. ${LOCAL_NOTE}`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          text: textProperty,
+          secrets: {
+            type: "boolean",
+            description:
+              "Redact API keys, private key blocks, and env secrets.",
+            default: true,
+          },
+          tokens: {
+            type: "boolean",
+            description: "Redact JWTs and Bearer tokens.",
+            default: true,
+          },
+          emails: {
+            type: "boolean",
+            description: "Redact email addresses.",
+            default: true,
+          },
+          ips: {
+            type: "boolean",
+            description: "Redact IPv4 addresses.",
+            default: true,
+          },
+          queryParams: {
+            type: "boolean",
+            description: "Redact sensitive URL query parameter values.",
+            default: true,
+          },
+        },
+        required: ["text"],
+      },
+      handler: (args) =>
+        sanitizePromptLogOp(args.text as string, {
+          secrets: args.secrets !== false,
+          tokens: args.tokens !== false,
+          emails: args.emails !== false,
+          ips: args.ips !== false,
+          queryParams: args.queryParams !== false,
+        }) as CoreResult<unknown>,
+      render: (data) => renderSanitize(data as never),
+      idempotent: true,
+    },
+    {
+      name: "toolars_token_count",
+      description: `Estimate LLM token counts locally with a multilingual BPE-calibrated heuristic and check fit against 128K, 200K, and 1M context windows, identical to the Toolars token-counter web tool. ${LOCAL_NOTE}`,
+      inputSchema: {
+        type: "object",
+        properties: { text: textProperty },
+        required: ["text"],
+      },
+      handler: (args) =>
+        estimateTokensOp(args.text as string) as CoreResult<unknown>,
+      render: (data) => renderTokens(data as never),
+      idempotent: true,
+    },
+    {
+      name: "toolars_json_to_types",
+      description: `Convert a JSON payload into a TypeScript interface/type or Zod validation schema locally, inferring nested objects, arrays, optional keys, and union types, identical to the Toolars json-to-types web tool. ${LOCAL_NOTE}`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          text: textProperty,
+          format: {
+            type: "string",
+            description: "Target output format.",
+            enum: ["typescript", "zod"],
+            default: "typescript",
+          },
+          rootName: {
+            type: "string",
+            description: "Name of the root TypeScript type or Zod schema.",
+            default: "Root",
+          },
+          exportKeyword: {
+            type: "boolean",
+            description: "Prefix generated declarations with export.",
+            default: true,
+          },
+        },
+        required: ["text"],
+      },
+      handler: (args) =>
+        jsonToTypesOp(args.text as string, {
+          format: (args.format as TypeOutputFormat | undefined) ?? "typescript",
+          rootName: (args.rootName as string | undefined) ?? "Root",
+          exportKeyword: args.exportKeyword !== false,
+        }) as CoreResult<unknown>,
+      render: (data) => renderJsonToTypes(data as never),
       idempotent: true,
     },
   ];

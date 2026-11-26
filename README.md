@@ -28,11 +28,11 @@ anything into a red badge.
 
 ## What is published
 
-| Path                    | What it is                                                                                                                                                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `evidence-harness/`     | A runnable harness that drives the **public website** in headless Chromium and records every network request, including dedicated Web Worker fetches. It is the tool behind the claim that files never leave the browser. |
-| `packages/cli/`         | `@toolars/cli` — a local stdio CLI and MCP server (hash, base64, JWT decode, UUID/ULID, timestamp, cron, URL encode/decode), shipped as a prebuilt bundle in `dist/`.                                                     |
-| `packages/local-tools/` | `@toolars/local-tools` — a smaller local stdio CLI and MCP server (JSON formatting, SHA-256), shipped as runnable source.                                                                                                 |
+| Path                    | What it is                                                                                                                                                                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `evidence-harness/`     | A runnable harness that drives the **public website** in headless Chromium and records every network request, including dedicated Web Worker fetches. It is the tool behind the claim that files never leave the browser.              |
+| `packages/cli/`         | `@toolars/cli` — a local stdio CLI and MCP server (hash, base64, JWT decode, UUID/ULID, timestamp, cron, URL encode/decode, prompt/log sanitizer, LLM token counter, JSON to TypeScript/Zod), shipped as a prebuilt bundle in `dist/`. |
+| `packages/local-tools/` | `@toolars/local-tools` — a smaller local stdio CLI and MCP server (JSON formatting, SHA-256), shipped as runnable source.                                                                                                              |
 
 All of it is MIT-licensed (see `LICENSE`). `THIRD-PARTY.md` states the exact
 scope and lists third-party components.
@@ -45,10 +45,10 @@ This is an **open-core** distribution, not the whole product. Not included:
   13 localized content sets);
 - the tool implementations and Web Workers that the website ships, **in source
   form** — with one deliberate exception: `packages/*/vendor/` carries the site
-  runner cores these two packages import (15 files for the CLI, 2 for
+  runner cores these two packages import (20 files for the CLI, 2 for
   local-tools), because without them the packages could not be rebuilt or
   re-tested here. The `packages/cli` bundle also inlines compiled copies of the
-  same cores, since it is the artifact prepared for a future `@toolars/cli` npm release. Both are
+  same cores, matching the `@toolars/cli` npm release. Both are
   covered by this repository's MIT license;
 - runtime assets (WASM engines, OCR language packs, fonts, PDF.js);
 - internal engineering, product, and audit documentation;

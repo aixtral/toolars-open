@@ -20,6 +20,20 @@ import type {
 import { isTimeToolRuntimeError } from "@/features/tool-runtime/time-tools/errors";
 import { convertTimestamp } from "@/features/tool-runtime/time-tools/timestamp";
 import { transformTextValue } from "@/features/tool-runtime/text/executor";
+import { AI_DEV_LIMITS } from "@/features/tool-runtime/ai-dev/contracts";
+import {
+  convertJsonToTypes,
+  type TypeOutputFormat,
+} from "@/features/tool-runtime/ai-dev/json-to-types";
+import {
+  DEFAULT_SANITIZE_OPTIONS,
+  sanitizePromptOrLog,
+  type SanitizeOptions,
+} from "@/features/tool-runtime/ai-dev/prompt-log-sanitizer";
+import {
+  estimateTokens,
+  type TokenEstimate,
+} from "@/features/tool-runtime/ai-dev/token-counter";
 
 /**
  * Core operations for the Toolars CLI and MCP server.
@@ -79,6 +93,20 @@ export type IdentifiersOutput = Readonly<{
 
 export type UrlOperation =
   "encode-component" | "decode-component" | "encode-uri" | "decode-uri";
+
+export type SanitizeOutput = Readonly<{
+  sanitized: string;
+  totalRedactions: number;
+  countsByKind: Readonly<Record<string, number>>;
+}>;
+
+export type JsonToTypesOutput = Readonly<{
+  format: TypeOutputFormat;
+  rootName: string;
+  value: string;
+}>;
+
+export type { SanitizeOptions, TokenEstimate, TypeOutputFormat };
 
 function ok<TData>(data: TData): CoreResult<TData> {
   return { ok: true, data };
@@ -247,4 +275,58 @@ export function urlTransform(
     "en",
   );
   return result.ok ? ok({ value: result.value }) : err(result.error.code);
+}
+
+/**
+ * Redact secrets, tokens, emails, IPv4 addresses, and secret query parameters
+ * locally. Raw secret values are intentionally omitted from the returned data
+ * so MCP clients never receive the original secrets back in tool outputs.
+ */
+export function sanitizePromptLogOp(
+  text: string,
+  options: Partial<SanitizeOptions> = {},
+): CoreResult<SanitizeOutput> {
+  if (!text.isWellFormed()) return err("INVALID_UNICODE_INPUT");
+  if (utf8Bytes(text).byteLength > AI_DEV_LIMITS.maxInputBytes) {
+    return err("INPUT_TOO_LARGE");
+  }
+  const merged: SanitizeOptions = {
+    ...DEFAULT_SANITIZE_OPTIONS,
+    ...options,
+  };
+  const result = sanitizePromptOrLog(text, merged);
+  return ok({
+    sanitized: result.sanitized,
+    totalRedactions: result.totalRedactions,
+    countsByKind: result.countsByKind,
+  });
+}
+
+export function estimateTokensOp(text: string): CoreResult<TokenEstimate> {
+  if (!text.isWellFormed()) return err("INVALID_UNICODE_INPUT");
+  if (utf8Bytes(text).byteLength > AI_DEV_LIMITS.maxInputBytes) {
+    return err("INPUT_TOO_LARGE");
+  }
+  return ok(estimateTokens(text));
+}
+
+export function jsonToTypesOp(
+  text: string,
+  options: Readonly<{
+    rootName?: string;
+    format?: TypeOutputFormat;
+    exportKeyword?: boolean;
+  }> = {},
+): CoreResult<JsonToTypesOutput> {
+  if (!text.isWellFormed()) return err("INVALID_UNICODE_INPUT");
+  if (utf8Bytes(text).byteLength > AI_DEV_LIMITS.maxInputBytes) {
+    return err("INPUT_TOO_LARGE");
+  }
+  if (!text.trim()) return err("EMPTY_INPUT");
+  const rootName = options.rootName ?? "Root";
+  const format = options.format ?? "typescript";
+  const exportKeyword = options.exportKeyword ?? true;
+  const result = convertJsonToTypes(text, { rootName, format, exportKeyword });
+  if (!result.ok) return err("INVALID_JSON");
+  return ok({ format, rootName, value: result.value });
 }

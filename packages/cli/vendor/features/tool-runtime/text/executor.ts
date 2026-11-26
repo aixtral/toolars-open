@@ -1,3 +1,8 @@
+import {
+  ENGLISH_STOP_WORDS,
+  type SlugOptions,
+  type WhitespaceOptions,
+} from "./content-options";
 import type {
   ToolExecutionResult,
   ToolExecutor,
@@ -34,7 +39,7 @@ const SENTENCE_START_PATTERN = /(^|[.!?。！？]\s*)(\p{L})/gu;
 
 function safeLocaleLower(value: string, locale: string): string {
   try {
-    return value.toLocaleLowerCase(locale);
+    return locale ? value.toLocaleLowerCase(locale) : value.toLowerCase();
   } catch {
     return value.toLowerCase();
   }
@@ -42,7 +47,7 @@ function safeLocaleLower(value: string, locale: string): string {
 
 function safeLocaleUpper(value: string, locale: string): string {
   try {
-    return value.toLocaleUpperCase(locale);
+    return locale ? value.toLocaleUpperCase(locale) : value.toUpperCase();
   } catch {
     return value.toUpperCase();
   }
@@ -67,6 +72,21 @@ function convertCase(
   operation: CaseOperation,
   locale: string,
 ): string {
+  if (operation === "alternating" || operation === "inverse") {
+    let letterIndex = 0;
+    return Array.from(value)
+      .map((character) => {
+        if (!/\p{L}/u.test(character)) return character;
+        if (operation === "inverse")
+          return character === safeLocaleUpper(character, locale)
+            ? safeLocaleLower(character, locale)
+            : safeLocaleUpper(character, locale);
+        return letterIndex++ % 2 === 0
+          ? safeLocaleLower(character, locale)
+          : safeLocaleUpper(character, locale);
+      })
+      .join("");
+  }
   if (operation === "upper") {
     return safeLocaleUpper(value, locale);
   }
@@ -109,8 +129,28 @@ function convertCase(
 function removeWhitespace(
   value: string,
   operation: WhitespaceOperation,
+  options?: WhitespaceOptions,
 ): string {
   const normalized = value.replace(/\r\n?/g, "\n");
+  if (options) {
+    let output = normalized;
+    if (options.removeAll) return output.replace(/\s/gu, "");
+    if (options.removeTabs) output = output.replace(/\t/g, "");
+    if (options.collapseSpaces) output = output.replace(/[^\S\r\n]+/gu, " ");
+    if (options.trimLines)
+      output = output
+        .split("\n")
+        .map((line) => line.trim())
+        .join("\n");
+    if (options.removeBlankLines)
+      output = output
+        .split("\n")
+        .filter((line) => line.trim().length > 0)
+        .join("\n");
+    if (options.removeLineBreaks) output = output.replace(/\n/g, " ");
+    if (options.collapseSpaces) output = output.replace(/[^\S\r\n]+/gu, " ");
+    return output;
+  }
 
   switch (operation) {
     case "collapse-spaces":
@@ -137,17 +177,48 @@ function createSlug(
   value: string,
   operation: SlugOperation,
   locale: string,
+  options?: SlugOptions,
 ): string {
+  if (options) {
+    const separator = options.separator ?? (operation === "hyphen" ? "-" : "_");
+    let text =
+      options.removeDiacritics === false
+        ? value.normalize("NFC")
+        : value
+            .normalize("NFKD")
+            .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
+            .normalize("NFC");
+    text = text.replace(/&/g, " and ");
+    if (options.removeStopWords)
+      text = text.replace(WORD_PATTERN, (word) =>
+        ENGLISH_STOP_WORDS.has(word.toLowerCase()) ? "" : word,
+      );
+    if (options.removeNumbers) text = text.replace(/\p{N}+/gu, "");
+    text = text.replace(/&/g, " and ").replace(/['’]/g, "");
+    const words =
+      text.match(
+        options.preserveUnicode === false
+          ? /[a-zA-Z0-9]+/g
+          : /[\p{L}\p{M}\p{N}]+/gu,
+      ) ?? [];
+    const joined = words.join(separator);
+    return options.letterCase === "preserve"
+      ? joined
+      : options.letterCase === "upper"
+        ? safeLocaleUpper(joined, locale)
+        : safeLocaleLower(joined, locale);
+  }
   const separator = operation === "hyphen" ? "-" : "_";
   const separatorPattern = new RegExp(`${separator}+`, "g");
 
   return safeLocaleLower(
     value
       .normalize("NFKD")
-      .replace(/\p{M}+/gu, "")
+      .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
+      .normalize("NFC")
       .replace(/&/g, " and ")
       .replace(/['’]/g, "")
-      .replace(/[^\p{L}\p{N}]+/gu, separator)
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, separator)
       .replace(separatorPattern, separator)
       .replace(new RegExp(`^${separator}|${separator}$`, "g"), ""),
     locale,
@@ -272,7 +343,7 @@ export function transformTextValue<S extends TextToolSlug>(
         value: convertCase(
           input.value,
           input.operation as CaseOperation,
-          locale,
+          input.contentLocale ?? locale,
         ),
       };
     case "multiple-whitespace-remover":
@@ -281,6 +352,7 @@ export function transformTextValue<S extends TextToolSlug>(
         value: removeWhitespace(
           input.value,
           input.operation as WhitespaceOperation,
+          input.whitespaceOptions,
         ),
       };
     case "url-slug-generator":
@@ -289,7 +361,8 @@ export function transformTextValue<S extends TextToolSlug>(
         value: createSlug(
           input.value,
           input.operation as SlugOperation,
-          locale,
+          input.contentLocale ?? locale,
+          input.slugOptions,
         ),
       };
     case "html-encoder-decoder":

@@ -874,6 +874,32 @@ function convertTimestamp(input, locale) {
   };
 }
 
+// src/features/tool-runtime/text/content-options.ts
+var ENGLISH_STOP_WORDS = /* @__PURE__ */ new Set([
+  "a",
+  "an",
+  "and",
+  "are",
+  "as",
+  "at",
+  "be",
+  "by",
+  "for",
+  "from",
+  "in",
+  "is",
+  "it",
+  "of",
+  "on",
+  "or",
+  "that",
+  "the",
+  "to",
+  "was",
+  "were",
+  "with"
+]);
+
 // src/features/tool-runtime/text/definitions.ts
 var LOCAL_TEXT_PRIVACY = {
   processingLocation: "browser",
@@ -924,7 +950,9 @@ var caseConverter = {
     {
       value: "kebab",
       sample: "BrowserFirst tool runtime"
-    }
+    },
+    { value: "alternating", sample: "Browser tools preserve Unicode" },
+    { value: "inverse", sample: "Toolars Works WITH Unicode" }
   ]
 };
 var whitespaceRemover = {
@@ -1032,14 +1060,14 @@ var TITLE_WORD_PATTERN = new RegExp("\\p{L}[\\p{L}\\p{M}\\p{N}'\u2019]*", "gu");
 var SENTENCE_START_PATTERN = new RegExp("(^|[.!?\u3002\uFF01\uFF1F]\\s*)(\\p{L})", "gu");
 function safeLocaleLower(value, locale) {
   try {
-    return value.toLocaleLowerCase(locale);
+    return locale ? value.toLocaleLowerCase(locale) : value.toLowerCase();
   } catch {
     return value.toLowerCase();
   }
 }
 function safeLocaleUpper(value, locale) {
   try {
-    return value.toLocaleUpperCase(locale);
+    return locale ? value.toLocaleUpperCase(locale) : value.toUpperCase();
   } catch {
     return value.toUpperCase();
   }
@@ -1053,6 +1081,15 @@ function capitalize(value, locale) {
   return `${safeLocaleUpper(first, locale)}${safeLocaleLower(rest.join(""), locale)}`;
 }
 function convertCase(value, operation, locale) {
+  if (operation === "alternating" || operation === "inverse") {
+    let letterIndex = 0;
+    return Array.from(value).map((character) => {
+      if (!new RegExp("\\p{L}", "u").test(character)) return character;
+      if (operation === "inverse")
+        return character === safeLocaleUpper(character, locale) ? safeLocaleLower(character, locale) : safeLocaleUpper(character, locale);
+      return letterIndex++ % 2 === 0 ? safeLocaleLower(character, locale) : safeLocaleUpper(character, locale);
+    }).join("");
+  }
   if (operation === "upper") {
     return safeLocaleUpper(value, locale);
   }
@@ -1084,8 +1121,21 @@ function convertCase(value, operation, locale) {
       return lowered.join("-");
   }
 }
-function removeWhitespace(value, operation) {
+function removeWhitespace(value, operation, options) {
   const normalized = value.replace(/\r\n?/g, "\n");
+  if (options) {
+    let output = normalized;
+    if (options.removeAll) return output.replace(/\s/gu, "");
+    if (options.removeTabs) output = output.replace(/\t/g, "");
+    if (options.collapseSpaces) output = output.replace(/[^\S\r\n]+/gu, " ");
+    if (options.trimLines)
+      output = output.split("\n").map((line) => line.trim()).join("\n");
+    if (options.removeBlankLines)
+      output = output.split("\n").filter((line) => line.trim().length > 0).join("\n");
+    if (options.removeLineBreaks) output = output.replace(/\n/g, " ");
+    if (options.collapseSpaces) output = output.replace(/[^\S\r\n]+/gu, " ");
+    return output;
+  }
   switch (operation) {
     case "collapse-spaces":
       return normalized.split("\n").map((line) => line.replace(/[^\S\r\n]+/g, " ").trim()).join("\n");
@@ -1097,11 +1147,28 @@ function removeWhitespace(value, operation) {
       return normalized.split("\n").map((line) => line.trim()).join("\n");
   }
 }
-function createSlug(value, operation, locale) {
+function createSlug(value, operation, locale, options) {
+  if (options) {
+    const separator2 = options.separator ?? (operation === "hyphen" ? "-" : "_");
+    let text = options.removeDiacritics === false ? value.normalize("NFC") : value.normalize("NFKD").replace(new RegExp("(\\p{Script=Latin})\\p{M}+", "gu"), "$1").normalize("NFC");
+    text = text.replace(/&/g, " and ");
+    if (options.removeStopWords)
+      text = text.replace(
+        WORD_PATTERN,
+        (word) => ENGLISH_STOP_WORDS.has(word.toLowerCase()) ? "" : word
+      );
+    if (options.removeNumbers) text = text.replace(new RegExp("\\p{N}+", "gu"), "");
+    text = text.replace(/&/g, " and ").replace(/['’]/g, "");
+    const words = text.match(
+      options.preserveUnicode === false ? /[a-zA-Z0-9]+/g : /[\p{L}\p{M}\p{N}]+/gu
+    ) ?? [];
+    const joined = words.join(separator2);
+    return options.letterCase === "preserve" ? joined : options.letterCase === "upper" ? safeLocaleUpper(joined, locale) : safeLocaleLower(joined, locale);
+  }
   const separator = operation === "hyphen" ? "-" : "_";
   const separatorPattern = new RegExp(`${separator}+`, "g");
   return safeLocaleLower(
-    value.normalize("NFKD").replace(new RegExp("\\p{M}+", "gu"), "").replace(/&/g, " and ").replace(/['’]/g, "").replace(/[^\p{L}\p{N}]+/gu, separator).replace(separatorPattern, separator).replace(new RegExp(`^${separator}|${separator}$`, "g"), ""),
+    value.normalize("NFKD").replace(new RegExp("(\\p{Script=Latin})\\p{M}+", "gu"), "$1").normalize("NFC").replace(/&/g, " and ").replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, separator).replace(separatorPattern, separator).replace(new RegExp(`^${separator}|${separator}$`, "g"), ""),
     locale
   );
 }
@@ -1202,7 +1269,7 @@ function transformTextValue(slug, input, locale) {
         value: convertCase(
           input.value,
           input.operation,
-          locale
+          input.contentLocale ?? locale
         )
       };
     case "multiple-whitespace-remover":
@@ -1210,7 +1277,8 @@ function transformTextValue(slug, input, locale) {
         ok: true,
         value: removeWhitespace(
           input.value,
-          input.operation
+          input.operation,
+          input.whitespaceOptions
         )
       };
     case "url-slug-generator":
@@ -1219,7 +1287,8 @@ function transformTextValue(slug, input, locale) {
         value: createSlug(
           input.value,
           input.operation,
-          locale
+          input.contentLocale ?? locale,
+          input.slugOptions
         )
       };
     case "html-encoder-decoder":
@@ -1274,6 +1343,333 @@ var textToolExecutors = {
   "html-encoder-decoder": createTextExecutor("html-encoder-decoder"),
   "url-encoder-decoder": createTextExecutor("url-encoder-decoder")
 };
+
+// src/features/tool-runtime/ai-dev/contracts.ts
+var AI_DEV_LIMITS = {
+  maxInputBytes: 512 * 1024
+};
+
+// src/features/tool-runtime/ai-dev/json-to-types.ts
+function sanitizeTypeName(raw) {
+  const parts = raw.replace(/[^A-Za-z0-9]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "Root";
+  const pascal = parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("");
+  return /^[A-Za-z_$]/.test(pascal) ? pascal : `Type${pascal}`;
+}
+function formatPropKey(key) {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
+}
+function mergeNodes(a, b) {
+  if (a.kind === "primitive" && b.kind === "primitive" && a.type === b.type) {
+    return a;
+  }
+  if (a.kind === "array" && b.kind === "array") {
+    return { kind: "array", element: mergeNodes(a.element, b.element) };
+  }
+  if (a.kind === "object" && b.kind === "object") {
+    const keys = /* @__PURE__ */ new Set([...Object.keys(a.fields), ...Object.keys(b.fields)]);
+    const fields = {};
+    for (const key of keys) {
+      const fa = a.fields[key];
+      const fb = b.fields[key];
+      if (fa && fb) {
+        fields[key] = {
+          node: mergeNodes(fa.node, fb.node),
+          optional: fa.optional || fb.optional
+        };
+      } else if (fa) {
+        fields[key] = { node: fa.node, optional: true };
+      } else if (fb) {
+        fields[key] = { node: fb.node, optional: true };
+      }
+    }
+    return { kind: "object", fields };
+  }
+  const flat = (n) => n.kind === "union" ? n.variants : [n];
+  const combined = [];
+  for (const variant of [...flat(a), ...flat(b)]) {
+    const dupIndex = combined.findIndex(
+      (item) => JSON.stringify(item) === JSON.stringify(variant)
+    );
+    if (dupIndex === -1) {
+      if (variant.kind === "object") {
+        const objIdx = combined.findIndex((item) => item.kind === "object");
+        if (objIdx !== -1) {
+          combined[objIdx] = mergeNodes(combined[objIdx], variant);
+          continue;
+        }
+      }
+      combined.push(variant);
+    }
+  }
+  return combined.length === 1 ? combined[0] : { kind: "union", variants: combined };
+}
+function inferSchema(value) {
+  if (value === null) return { kind: "primitive", type: "null" };
+  if (typeof value === "string") return { kind: "primitive", type: "string" };
+  if (typeof value === "number") return { kind: "primitive", type: "number" };
+  if (typeof value === "boolean") return { kind: "primitive", type: "boolean" };
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return { kind: "array", element: { kind: "primitive", type: "unknown" } };
+    }
+    let element = inferSchema(value[0]);
+    for (let i = 1; i < value.length; i += 1) {
+      element = mergeNodes(element, inferSchema(value[i]));
+    }
+    return { kind: "array", element };
+  }
+  if (typeof value === "object") {
+    const fields = {};
+    for (const [k, v] of Object.entries(value)) {
+      fields[k] = { node: inferSchema(v), optional: false };
+    }
+    return { kind: "object", fields };
+  }
+  return { kind: "primitive", type: "unknown" };
+}
+function renderTs(node, indent = 0) {
+  const pad = "  ".repeat(indent);
+  const innerPad = "  ".repeat(indent + 1);
+  if (node.kind === "primitive") return node.type;
+  if (node.kind === "array") {
+    const elem = renderTs(node.element, indent);
+    return node.element.kind === "union" ? `(${elem})[]` : `${elem}[]`;
+  }
+  if (node.kind === "union") {
+    return node.variants.map((v) => renderTs(v, indent)).join(" | ");
+  }
+  const entries = Object.entries(node.fields);
+  if (entries.length === 0) return "Record<string, unknown>";
+  const lines = entries.map(
+    ([key, meta]) => `${innerPad}${formatPropKey(key)}${meta.optional ? "?" : ""}: ${renderTs(meta.node, indent + 1)};`
+  );
+  return `{
+${lines.join("\n")}
+${pad}}`;
+}
+function renderZod(node, indent = 0) {
+  const pad = "  ".repeat(indent);
+  const innerPad = "  ".repeat(indent + 1);
+  if (node.kind === "primitive") {
+    if (node.type === "string") return "z.string()";
+    if (node.type === "number") return "z.number()";
+    if (node.type === "boolean") return "z.boolean()";
+    if (node.type === "null") return "z.null()";
+    return "z.unknown()";
+  }
+  if (node.kind === "array") {
+    return `z.array(${renderZod(node.element, indent)})`;
+  }
+  if (node.kind === "union") {
+    const hasNull = node.variants.some(
+      (v) => v.kind === "primitive" && v.type === "null"
+    );
+    const nonNull = node.variants.filter(
+      (v) => !(v.kind === "primitive" && v.type === "null")
+    );
+    if (hasNull && nonNull.length === 1) {
+      return `${renderZod(nonNull[0], indent)}.nullable()`;
+    }
+    return `z.union([${node.variants.map((v) => renderZod(v, indent)).join(", ")}])`;
+  }
+  const entries = Object.entries(node.fields);
+  if (entries.length === 0) return "z.record(z.string(), z.unknown())";
+  const lines = entries.map(([key, meta]) => {
+    const rendered = renderZod(meta.node, indent + 1);
+    return `${innerPad}${formatPropKey(key)}: ${meta.optional ? `${rendered}.optional()` : rendered},`;
+  });
+  return `z.object({
+${lines.join("\n")}
+${pad}})`;
+}
+function convertJsonToTypes(input, options) {
+  const trimmed = input.trim();
+  if (!trimmed) return { ok: true, value: "" };
+  let parsed;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch (err2) {
+    return {
+      ok: false,
+      message: err2 instanceof Error ? err2.message : "Invalid JSON"
+    };
+  }
+  const rootName = sanitizeTypeName(options.rootName || "Root");
+  const prefix = options.exportKeyword ? "export " : "";
+  const schema = inferSchema(parsed);
+  if (options.format === "typescript") {
+    if (schema.kind === "object") {
+      return {
+        ok: true,
+        value: `${prefix}interface ${rootName} ${renderTs(schema, 0)}`
+      };
+    }
+    return {
+      ok: true,
+      value: `${prefix}type ${rootName} = ${renderTs(schema, 0)};`
+    };
+  }
+  const schemaName = `${rootName}Schema`;
+  return {
+    ok: true,
+    value: [
+      'import { z } from "zod";',
+      "",
+      `${prefix}const ${schemaName} = ${renderZod(schema, 0)};`,
+      "",
+      `${prefix}type ${rootName} = z.infer<typeof ${schemaName}>;`
+    ].join("\n")
+  };
+}
+
+// src/features/tool-runtime/ai-dev/prompt-log-sanitizer.ts
+var DEFAULT_SANITIZE_OPTIONS = {
+  secrets: true,
+  tokens: true,
+  emails: true,
+  ips: true,
+  queryParams: true
+};
+var PEM_PRIVATE_KEY_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
+var JWT_RE = /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\b/g;
+var BEARER_RE = /\b(Bearer\s+)([A-Za-z0-9._~+/=-]{16,})\b/g;
+var AWS_ACCESS_KEY_RE = /\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[0-9A-Z]{16}\b/g;
+var PROVIDER_KEY_RE = /\b(?:sk-(?:proj-|live-|test-|ant-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[0-9A-Za-z-]{10,}|pk_(?:live|test)_[A-Za-z0-9]{16,})\b/g;
+var ENV_SECRET_ASSIGN_RE = /\b([A-Z0-9_]*(?:SECRET|TOKEN|API_KEY|APIKEY|PASSWORD|PASSWD|PRIVATE_KEY|ACCESS_KEY)[A-Z0-9_]*\s*[:=]\s*["']?)([^\s"',;}{&#]{8,})(["']?)/gi;
+var EMAIL_RE = /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}\b/g;
+var IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b/g;
+var SECRET_QUERY_PARAM_RE = /([?&](?:api_?key|access_?token|auth_?token|token|secret|password|passwd|sig|signature|key)=)([^&\s#]+)/gi;
+function sanitizePromptOrLog(input, options = DEFAULT_SANITIZE_OPTIONS) {
+  if (!input) {
+    return { sanitized: "", totalRedactions: 0, countsByKind: {}, entries: [] };
+  }
+  const seen = /* @__PURE__ */ new Map();
+  const counts = {};
+  const entries = [];
+  const register = (kind, original) => {
+    const existing = seen.get(`${kind}:${original}`);
+    if (existing) return existing;
+    const nextCount = (counts[kind] ?? 0) + 1;
+    counts[kind] = nextCount;
+    const placeholder = `<${kind}_${nextCount}>`;
+    seen.set(`${kind}:${original}`, placeholder);
+    entries.push({ placeholder, kind, original });
+    return placeholder;
+  };
+  let output = input;
+  if (options.secrets) {
+    output = output.replace(
+      PEM_PRIVATE_KEY_RE,
+      (match) => register("PRIVATE_KEY", match)
+    );
+    output = output.replace(
+      AWS_ACCESS_KEY_RE,
+      (match) => register("AWS_KEY", match)
+    );
+    output = output.replace(
+      PROVIDER_KEY_RE,
+      (match) => register("API_KEY", match)
+    );
+  }
+  if (options.tokens) {
+    output = output.replace(JWT_RE, (match) => register("JWT", match));
+    output = output.replace(
+      BEARER_RE,
+      (_match, prefix, secret) => `${prefix}${register("BEARER", secret)}`
+    );
+  }
+  if (options.queryParams) {
+    output = output.replace(
+      SECRET_QUERY_PARAM_RE,
+      (_match, prefix, secret) => {
+        if (/^<[A-Z0-9_]+>$/.test(secret)) return `${prefix}${secret}`;
+        return `${prefix}${register("PARAM_SECRET", secret)}`;
+      }
+    );
+  }
+  if (options.secrets) {
+    output = output.replace(
+      ENV_SECRET_ASSIGN_RE,
+      (_match, prefix, secret, suffix) => {
+        if (/^<[A-Z0-9_]+>$/.test(secret)) return `${prefix}${secret}${suffix}`;
+        return `${prefix}${register("SECRET", secret)}${suffix}`;
+      }
+    );
+  }
+  if (options.emails) {
+    output = output.replace(EMAIL_RE, (match) => register("EMAIL", match));
+  }
+  if (options.ips) {
+    output = output.replace(IPV4_RE, (match) => register("IPV4", match));
+  }
+  return {
+    sanitized: output,
+    totalRedactions: entries.length,
+    countsByKind: counts,
+    entries
+  };
+}
+
+// src/features/tool-runtime/ai-dev/token-counter.ts
+var CONTEXT_WINDOWS = [
+  { id: "128k", label: "128K (GPT-4o / o3)", limitTokens: 128e3 },
+  { id: "200k", label: "200K (Claude)", limitTokens: 2e5 },
+  { id: "1m", label: "1M (Gemini)", limitTokens: 1e6 }
+];
+var CJK_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/gu;
+var CODE_SYMBOL_RE = /[{}[\]()<>;:=+\-*/\\|&!~^@#$%`]/gu;
+function estimateTokens(text) {
+  if (!text) {
+    return {
+      estimatedTokens: 0,
+      characters: 0,
+      bytesUtf8: 0,
+      words: 0,
+      lines: 0,
+      cjkCharacters: 0,
+      codeSymbols: 0,
+      windows: CONTEXT_WINDOWS.map((w) => ({
+        ...w,
+        percentUsed: 0,
+        exceeds: false
+      }))
+    };
+  }
+  const characters = text.length;
+  const bytesUtf8 = new TextEncoder().encode(text).length;
+  const lines = text.split(/\r?\n/u).length;
+  const words = text.trim().split(/\s+/u).filter(Boolean).length;
+  const cjkMatches = text.match(CJK_RE);
+  const cjkCharacters = cjkMatches ? cjkMatches.length : 0;
+  const symbolMatches = text.match(CODE_SYMBOL_RE);
+  const codeSymbols = symbolMatches ? symbolMatches.length : 0;
+  const nonCjkChars = Math.max(0, characters - cjkCharacters);
+  const nonCjkBase = Math.max(0, nonCjkChars - codeSymbols) / 4;
+  const rawEstimate = cjkCharacters * 1.4 + nonCjkBase + codeSymbols * 0.55;
+  const estimatedTokens = Math.max(1, Math.round(rawEstimate));
+  const windows = CONTEXT_WINDOWS.map((w) => {
+    const pct = Math.min(
+      100,
+      Math.round(estimatedTokens / w.limitTokens * 1e3) / 10
+    );
+    return {
+      ...w,
+      percentUsed: pct,
+      exceeds: estimatedTokens > w.limitTokens
+    };
+  });
+  return {
+    estimatedTokens,
+    characters,
+    bytesUtf8,
+    words,
+    lines,
+    cjkCharacters,
+    codeSymbols,
+    windows
+  };
+}
 
 // packages/cli/src/core.ts
 var HASH_ALGORITHMS = [
@@ -1390,6 +1786,42 @@ function urlTransform(text, operation) {
   );
   return result.ok ? ok({ value: result.value }) : err(result.error.code);
 }
+function sanitizePromptLogOp(text, options = {}) {
+  if (!text.isWellFormed()) return err("INVALID_UNICODE_INPUT");
+  if (utf8Bytes(text).byteLength > AI_DEV_LIMITS.maxInputBytes) {
+    return err("INPUT_TOO_LARGE");
+  }
+  const merged = {
+    ...DEFAULT_SANITIZE_OPTIONS,
+    ...options
+  };
+  const result = sanitizePromptOrLog(text, merged);
+  return ok({
+    sanitized: result.sanitized,
+    totalRedactions: result.totalRedactions,
+    countsByKind: result.countsByKind
+  });
+}
+function estimateTokensOp(text) {
+  if (!text.isWellFormed()) return err("INVALID_UNICODE_INPUT");
+  if (utf8Bytes(text).byteLength > AI_DEV_LIMITS.maxInputBytes) {
+    return err("INPUT_TOO_LARGE");
+  }
+  return ok(estimateTokens(text));
+}
+function jsonToTypesOp(text, options = {}) {
+  if (!text.isWellFormed()) return err("INVALID_UNICODE_INPUT");
+  if (utf8Bytes(text).byteLength > AI_DEV_LIMITS.maxInputBytes) {
+    return err("INPUT_TOO_LARGE");
+  }
+  if (!text.trim()) return err("EMPTY_INPUT");
+  const rootName = options.rootName ?? "Root";
+  const format = options.format ?? "typescript";
+  const exportKeyword = options.exportKeyword ?? true;
+  const result = convertJsonToTypes(text, { rootName, format, exportKeyword });
+  if (!result.ok) return err("INVALID_JSON");
+  return ok({ format, rootName, value: result.value });
+}
 
 // packages/cli/src/render.ts
 function renderHash(output) {
@@ -1437,11 +1869,31 @@ function renderCron(output) {
   ];
   return lines.join("\n");
 }
+function renderSanitize(output) {
+  return output.sanitized;
+}
+function renderTokens(output) {
+  return [
+    `estimated_tokens: ${output.estimatedTokens}`,
+    `characters: ${output.characters}`,
+    `bytes_utf8: ${output.bytesUtf8}`,
+    `words: ${output.words}`,
+    `lines: ${output.lines}`,
+    `cjk_characters: ${output.cjkCharacters}`,
+    `code_symbols: ${output.codeSymbols}`,
+    ...output.windows.map(
+      (win) => `window_${win.id} (${win.label}): ${win.exceeds ? ">100%" : `${win.percentUsed.toFixed(1)}%`}`
+    )
+  ].join("\n");
+}
+function renderJsonToTypes(output) {
+  return output.value;
+}
 
 // packages/cli/src/mcp.ts
 var PROTOCOL = "2025-11-25";
 var SERVER_NAME = "toolars-cli";
-var VERSION = "0.1.1";
+var VERSION = "0.2.0";
 var MAX_FRAME_BYTES = 1600 * 1024;
 var TIME_ZONE_DESCRIPTION = "One of UTC, local, America/New_York, Europe/London, Europe/Berlin, Asia/Shanghai, Asia/Tokyo, Asia/Seoul, Asia/Kolkata, Australia/Sydney.";
 var LOCAL_NOTE = "Runs entirely locally; no network or filesystem access. Input and result enter the MCP client context and may be sent to its model provider.";
@@ -1711,6 +2163,97 @@ function defineTools(now) {
       },
       render: (data) => renderValue(data),
       idempotent: true
+    },
+    {
+      name: "toolars_prompt_log_sanitize",
+      description: `Redact API keys, private key blocks, JWTs, Bearer tokens, emails, IPv4 addresses, and secret query parameters from logs or prompts using deterministic placeholders, identical to the Toolars prompt-log-sanitizer web tool. ${LOCAL_NOTE}`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          text: textProperty,
+          secrets: {
+            type: "boolean",
+            description: "Redact API keys, private key blocks, and env secrets.",
+            default: true
+          },
+          tokens: {
+            type: "boolean",
+            description: "Redact JWTs and Bearer tokens.",
+            default: true
+          },
+          emails: {
+            type: "boolean",
+            description: "Redact email addresses.",
+            default: true
+          },
+          ips: {
+            type: "boolean",
+            description: "Redact IPv4 addresses.",
+            default: true
+          },
+          queryParams: {
+            type: "boolean",
+            description: "Redact sensitive URL query parameter values.",
+            default: true
+          }
+        },
+        required: ["text"]
+      },
+      handler: (args) => sanitizePromptLogOp(args.text, {
+        secrets: args.secrets !== false,
+        tokens: args.tokens !== false,
+        emails: args.emails !== false,
+        ips: args.ips !== false,
+        queryParams: args.queryParams !== false
+      }),
+      render: (data) => renderSanitize(data),
+      idempotent: true
+    },
+    {
+      name: "toolars_token_count",
+      description: `Estimate LLM token counts locally with a multilingual BPE-calibrated heuristic and check fit against 128K, 200K, and 1M context windows, identical to the Toolars token-counter web tool. ${LOCAL_NOTE}`,
+      inputSchema: {
+        type: "object",
+        properties: { text: textProperty },
+        required: ["text"]
+      },
+      handler: (args) => estimateTokensOp(args.text),
+      render: (data) => renderTokens(data),
+      idempotent: true
+    },
+    {
+      name: "toolars_json_to_types",
+      description: `Convert a JSON payload into a TypeScript interface/type or Zod validation schema locally, inferring nested objects, arrays, optional keys, and union types, identical to the Toolars json-to-types web tool. ${LOCAL_NOTE}`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          text: textProperty,
+          format: {
+            type: "string",
+            description: "Target output format.",
+            enum: ["typescript", "zod"],
+            default: "typescript"
+          },
+          rootName: {
+            type: "string",
+            description: "Name of the root TypeScript type or Zod schema.",
+            default: "Root"
+          },
+          exportKeyword: {
+            type: "boolean",
+            description: "Prefix generated declarations with export.",
+            default: true
+          }
+        },
+        required: ["text"]
+      },
+      handler: (args) => jsonToTypesOp(args.text, {
+        format: args.format ?? "typescript",
+        rootName: args.rootName ?? "Root",
+        exportKeyword: args.exportKeyword !== false
+      }),
+      render: (data) => renderJsonToTypes(data),
+      idempotent: true
     }
   ];
 }
@@ -1878,7 +2421,7 @@ if (false) {
 }
 
 // packages/cli/src/cli.ts
-var VERSION2 = "0.1.1";
+var VERSION2 = "0.2.0";
 var USAGE = `toolars ${VERSION2} \u2014 local-first developer utilities (https://toolars.com)
 
 Usage:
@@ -1890,6 +2433,9 @@ Usage:
   toolars timestamp <value> [--output-tz ZONE] [--json]
   toolars cron explain "<expression>" [--count N] [--tz ZONE] [--json]
   toolars url encode|decode [text] [--mode component|uri] [--json]
+  toolars sanitize [text] [--no-secrets] [--no-tokens] [--no-emails] [--no-ips] [--no-query-params] [--json]
+  toolars tokens [text] [--json]
+  toolars json-to-types [json] [--format typescript|zod] [--root Name] [--no-export] [--json]
   toolars mcp
   toolars --help | --version
 
@@ -1904,7 +2450,14 @@ and are never signatures. jwt decode parses only \u2014 the signature is NEVER
 verified.`;
 var UsageError = class extends Error {
 };
-var VALUE_FLAGS = /* @__PURE__ */ new Set(["count", "mode", "tz", "output-tz"]);
+var VALUE_FLAGS = /* @__PURE__ */ new Set([
+  "count",
+  "mode",
+  "tz",
+  "output-tz",
+  "format",
+  "root"
+]);
 function parseArgs(argv) {
   const positionals = [];
   const flags = /* @__PURE__ */ new Map();
@@ -1949,6 +2502,22 @@ var COMMAND_OPTIONS = {
   timestamp: { flags: ["output-tz", "json"], maxPositionals: 2 },
   cron: { flags: ["count", "tz", "json"], maxPositionals: 3 },
   url: { flags: ["mode", "json"], maxPositionals: 3 },
+  sanitize: {
+    flags: [
+      "no-secrets",
+      "no-tokens",
+      "no-emails",
+      "no-ips",
+      "no-query-params",
+      "json"
+    ],
+    maxPositionals: 2
+  },
+  tokens: { flags: ["json"], maxPositionals: 2 },
+  "json-to-types": {
+    flags: ["format", "root", "no-export", "json"],
+    maxPositionals: 2
+  },
   mcp: { flags: [], maxPositionals: 1 },
   help: { flags: [], maxPositionals: 1 }
 };
@@ -2158,6 +2727,38 @@ async function run(argv, stdin) {
       const operation = subcommand === "encode" ? mode === "uri" ? "encode-uri" : "encode-component" : mode === "uri" ? "decode-uri" : "decode-component";
       const input = await readTextInput(operand, stdin);
       return emit(urlTransform(input, operation), jsonMode, renderValue);
+    }
+    case "sanitize": {
+      const input = await readTextInput(subcommand, stdin);
+      return emit(
+        sanitizePromptLogOp(input, {
+          secrets: !getBooleanFlag(flags, "no-secrets"),
+          tokens: !getBooleanFlag(flags, "no-tokens"),
+          emails: !getBooleanFlag(flags, "no-emails"),
+          ips: !getBooleanFlag(flags, "no-ips"),
+          queryParams: !getBooleanFlag(flags, "no-query-params")
+        }),
+        jsonMode,
+        renderSanitize
+      );
+    }
+    case "tokens": {
+      const input = await readTextInput(subcommand, stdin);
+      return emit(estimateTokensOp(input), jsonMode, renderTokens);
+    }
+    case "json-to-types": {
+      const format = getStringFlag(flags, "format") ?? "typescript";
+      if (format !== "typescript" && format !== "zod") {
+        throw new UsageError("--format must be typescript or zod");
+      }
+      const rootName = getStringFlag(flags, "root") ?? "Root";
+      const exportKeyword = !getBooleanFlag(flags, "no-export");
+      const input = await readTextInput(subcommand, stdin);
+      return emit(
+        jsonToTypesOp(input, { format, rootName, exportKeyword }),
+        jsonMode,
+        renderJsonToTypes
+      );
     }
     case "mcp": {
       await createMcpServer({

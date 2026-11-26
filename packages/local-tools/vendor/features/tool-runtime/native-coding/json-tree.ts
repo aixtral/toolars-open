@@ -180,6 +180,7 @@ export function formatJson(
 export function parseJsonInput(
   source: string,
   limits: JsonParseLimits = JSON_PARSE_LIMITS,
+  syntax: "strict" | "relaxed" = "strict",
 ): JsonParseResult {
   if (!source.trim())
     return errorResult("EMPTY_INPUT", "Enter JSON before parsing.");
@@ -194,7 +195,27 @@ export function parseJsonInput(
   let nodeCount = 0;
   let maxDepth = 0;
   const whitespace = () => {
-    while (/[ \t\r\n]/.test(source[offset] ?? "x")) offset++;
+    while (offset < source.length) {
+      if (/[ \t\r\n]/.test(source[offset] ?? "x")) {
+        offset++;
+        continue;
+      }
+      if (syntax === "relaxed" && source.startsWith("//", offset)) {
+        offset += 2;
+        while (offset < source.length && source[offset] !== "\n") offset++;
+        continue;
+      }
+      if (syntax === "relaxed" && source.startsWith("/*", offset)) {
+        const end = source.indexOf("*/", offset + 2);
+        if (end < 0) {
+          offset = source.length;
+          fail("CLOSE_STRUCTURE");
+        }
+        offset = end + 2;
+        continue;
+      }
+      break;
+    }
   };
   // Throw only our own result objects; syntax locations do not depend on browser messages.
   const fail = (hintCode: JsonParseHintCode = "CHECK_JSON_SYNTAX"): never => {
@@ -206,24 +227,45 @@ export function parseJsonInput(
     );
   };
   const string = (): string => {
-    const start = offset++;
+    const quote = source[offset++];
+    let decoded = "";
     while (offset < source.length) {
       const c = source[offset++];
-      if (c === '"') return JSON.parse(source.slice(start, offset)) as string;
+      if (c === quote) return decoded;
       if (c === "\\") {
         const escape = source[offset++];
         if (escape === "u") {
+          const start = offset;
           for (let i = 0; i < 4; i++) {
             if (!/[0-9a-f]/i.test(source[offset] ?? "z")) fail();
             offset++;
           }
+          decoded += String.fromCharCode(
+            parseInt(source.slice(start, offset), 16),
+          );
+        } else if (escape === "'" && syntax === "relaxed") {
+          decoded += "'";
         } else if (!escape || !'"\\/bfnrt'.includes(escape)) {
           offset--;
           fail();
+        } else {
+          const escapes: Record<string, string> = {
+            '"': '"',
+            "\\": "\\",
+            "/": "/",
+            b: "\b",
+            f: "\f",
+            n: "\n",
+            r: "\r",
+            t: "\t",
+          };
+          decoded += escapes[escape];
         }
       } else if (c && c.charCodeAt(0) < 32) {
         offset--;
         fail("COMPLETE_STRING");
+      } else {
+        decoded += c;
       }
     }
     return fail("COMPLETE_STRING");
@@ -242,7 +284,7 @@ export function parseJsonInput(
       );
     maxDepth = Math.max(maxDepth, depth);
     const c = source[offset];
-    if (c === '"') return string();
+    if (c === '"' || (c === "'" && syntax === "relaxed")) return string();
     if (c === "{" || c === "[") {
       offset++;
       const array = c === "[";
@@ -259,8 +301,22 @@ export function parseJsonInput(
         whitespace();
         let key = String(entries.length);
         if (!array) {
-          if (source[offset] !== '"') fail("QUOTE_PROPERTY");
-          key = string();
+          if (
+            source[offset] === '"' ||
+            (syntax === "relaxed" && source[offset] === "'")
+          ) {
+            key = string();
+          } else if (syntax === "relaxed") {
+            const identifier =
+              /^[$_\p{ID_Start}][$_\u200C\u200D\p{ID_Continue}]*/u.exec(
+                source.slice(offset),
+              );
+            if (!identifier) fail("QUOTE_PROPERTY");
+            key = identifier![0];
+            offset += key.length;
+          } else {
+            fail("QUOTE_PROPERTY");
+          }
           if (UNSAFE_PROPERTY_NAMES.has(key))
             throw errorResult("UNSAFE_PROPERTY", "Reserved property name.", {
               key: JSON.stringify(key),
@@ -286,7 +342,12 @@ export function parseJsonInput(
         if (source[offset] !== ",") fail("ADD_COMMA_OR_CLOSE");
         offset++;
         whitespace();
-        if (source[offset] === close) fail("REMOVE_TRAILING_COMMA");
+        if (source[offset] === close) {
+          if (syntax !== "relaxed") fail("REMOVE_TRAILING_COMMA");
+          offset++;
+          orderedEntries.set(result, entries);
+          return result;
+        }
       }
       return fail("CLOSE_STRUCTURE");
     }

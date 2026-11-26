@@ -6,8 +6,11 @@ import {
   base64Transform,
   cronExplain,
   decodeJwtToken,
+  estimateTokensOp,
   generateIdentifiersOp,
   hashText,
+  jsonToTypesOp,
+  sanitizePromptLogOp,
   timestampConvert,
   urlTransform,
   type CoreResult,
@@ -16,8 +19,11 @@ import {
   renderCron,
   renderHash,
   renderIdentifiers,
+  renderJsonToTypes,
   renderJwt,
+  renderSanitize,
   renderTimestamp,
+  renderTokens,
   renderValue,
 } from "./render";
 import type { TimeZoneOption } from "@/features/tool-runtime/time-tools/definitions";
@@ -38,6 +44,9 @@ Usage:
   toolars timestamp <value> [--output-tz ZONE] [--json]
   toolars cron explain "<expression>" [--count N] [--tz ZONE] [--json]
   toolars url encode|decode [text] [--mode component|uri] [--json]
+  toolars sanitize [text] [--no-secrets] [--no-tokens] [--no-emails] [--no-ips] [--no-query-params] [--json]
+  toolars tokens [text] [--json]
+  toolars json-to-types [json] [--format typescript|zod] [--root Name] [--no-export] [--json]
   toolars mcp
   toolars --help | --version
 
@@ -54,7 +63,14 @@ verified.`;
 class UsageError extends Error {}
 
 // Flags that take a separate value token; every other `--flag` is boolean.
-const VALUE_FLAGS = new Set(["count", "mode", "tz", "output-tz"]);
+const VALUE_FLAGS = new Set([
+  "count",
+  "mode",
+  "tz",
+  "output-tz",
+  "format",
+  "root",
+]);
 
 function parseArgs(argv: readonly string[]): {
   positionals: string[];
@@ -106,6 +122,22 @@ const COMMAND_OPTIONS: Readonly<
   timestamp: { flags: ["output-tz", "json"], maxPositionals: 2 },
   cron: { flags: ["count", "tz", "json"], maxPositionals: 3 },
   url: { flags: ["mode", "json"], maxPositionals: 3 },
+  sanitize: {
+    flags: [
+      "no-secrets",
+      "no-tokens",
+      "no-emails",
+      "no-ips",
+      "no-query-params",
+      "json",
+    ],
+    maxPositionals: 2,
+  },
+  tokens: { flags: ["json"], maxPositionals: 2 },
+  "json-to-types": {
+    flags: ["format", "root", "no-export", "json"],
+    maxPositionals: 2,
+  },
   mcp: { flags: [], maxPositionals: 1 },
   help: { flags: [], maxPositionals: 1 },
 };
@@ -388,6 +420,41 @@ async function run(
             : "decode-component";
       const input = await readTextInput(operand, stdin);
       return emit(urlTransform(input, operation), jsonMode, renderValue);
+    }
+
+    case "sanitize": {
+      const input = await readTextInput(subcommand, stdin);
+      return emit(
+        sanitizePromptLogOp(input, {
+          secrets: !getBooleanFlag(flags, "no-secrets"),
+          tokens: !getBooleanFlag(flags, "no-tokens"),
+          emails: !getBooleanFlag(flags, "no-emails"),
+          ips: !getBooleanFlag(flags, "no-ips"),
+          queryParams: !getBooleanFlag(flags, "no-query-params"),
+        }),
+        jsonMode,
+        renderSanitize,
+      );
+    }
+
+    case "tokens": {
+      const input = await readTextInput(subcommand, stdin);
+      return emit(estimateTokensOp(input), jsonMode, renderTokens);
+    }
+
+    case "json-to-types": {
+      const format = getStringFlag(flags, "format") ?? "typescript";
+      if (format !== "typescript" && format !== "zod") {
+        throw new UsageError("--format must be typescript or zod");
+      }
+      const rootName = getStringFlag(flags, "root") ?? "Root";
+      const exportKeyword = !getBooleanFlag(flags, "no-export");
+      const input = await readTextInput(subcommand, stdin);
+      return emit(
+        jsonToTypesOp(input, { format, rootName, exportKeyword }),
+        jsonMode,
+        renderJsonToTypes,
+      );
     }
 
     case "mcp": {

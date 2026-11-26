@@ -53,21 +53,27 @@ node packages/cli/dist/cli.mjs timestamp 1726848000 [--output-tz Asia/Tokyo]
 node packages/cli/dist/cli.mjs cron explain "*/15 9-17 * * MON-FRI" [--count 10] [--tz UTC]
 node packages/cli/dist/cli.mjs url encode "a b&c=1" [--mode component|uri]
 node packages/cli/dist/cli.mjs url decode "a%20b%26c%3D1"
+node packages/cli/dist/cli.mjs sanitize "User alice@example.com from 10.0.0.42"
+node packages/cli/dist/cli.mjs tokens "Summarize this diff..."
+node packages/cli/dist/cli.mjs json-to-types '{"id":1,"name":"Toolars"}' --format zod --root Item
 ```
 
 Add `--json` to any command for structured output. stdout carries only the result; failures print a stable error code to stderr and exit `1`; usage errors exit `2`.
 
 Commands and the website tools they mirror:
 
-| Command                 | Website tool                                                                           | Source core reused                                   |
-| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `hash [--algo]`         | MD5 / SHA-1 / SHA-224 / SHA-256 / SHA-384 / SHA-512 Hash Checkers (six separate tools) | `node:crypto` (site is wasm-coupled; parity-tested)  |
-| `base64 encode\|decode` | Base64 Encoder/Decoder                                                                 | `src/features/tool-runtime/base64/executor.ts`       |
-| `jwt decode`            | JWT Debugger                                                                           | `src/features/tool-runtime/jwt/inspection.ts`        |
-| `uuid`, `ulid`          | UUID/ULID Generator                                                                    | `src/features/tool-runtime/identifier/identifier.ts` |
-| `timestamp`             | Timestamp & Time Zone Converter                                                        | `src/features/tool-runtime/time-tools/timestamp.ts`  |
-| `cron explain`          | Cron Builder & Explainer                                                               | `src/features/tool-runtime/time-tools/cron.ts`       |
-| `url encode\|decode`    | URL Encoder/Decoder                                                                    | `src/features/tool-runtime/text/executor.ts`         |
+| Command                 | Website tool                                                                           | Source core reused                                         |
+| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `hash [--algo]`         | MD5 / SHA-1 / SHA-224 / SHA-256 / SHA-384 / SHA-512 Hash Checkers (six separate tools) | `node:crypto` (site is wasm-coupled; parity-tested)        |
+| `base64 encode\|decode` | Base64 Encoder/Decoder                                                                 | `src/features/tool-runtime/base64/executor.ts`             |
+| `jwt decode`            | JWT Debugger                                                                           | `src/features/tool-runtime/jwt/inspection.ts`              |
+| `uuid`, `ulid`          | UUID/ULID Generator                                                                    | `src/features/tool-runtime/identifier/identifier.ts`       |
+| `timestamp`             | Timestamp & Time Zone Converter                                                        | `src/features/tool-runtime/time-tools/timestamp.ts`        |
+| `cron explain`          | Cron Builder & Explainer                                                               | `src/features/tool-runtime/time-tools/cron.ts`             |
+| `url encode\|decode`    | URL Encoder/Decoder                                                                    | `src/features/tool-runtime/text/executor.ts`               |
+| `sanitize`              | Prompt & Log Sanitizer                                                                 | `src/features/tool-runtime/ai-dev/prompt-log-sanitizer.ts` |
+| `tokens`                | LLM Token Counter                                                                      | `src/features/tool-runtime/ai-dev/token-counter.ts`        |
+| `json-to-types`         | JSON to TypeScript & Zod                                                               | `src/features/tool-runtime/ai-dev/json-to-types.ts`        |
 
 `hash` covers all six digest tools the website ships. Omitting the algorithm flag uses SHA-256. MD5 and SHA-1 are integrity-only legacy digests and are never signatures — the website labels them the same way. Pass at most one algorithm flag; passing two is a usage error (exit `2`).
 
@@ -87,7 +93,7 @@ Negative timestamps can be passed directly, for example `toolars timestamp -1`.
 
 The same operations are exposed as MCP tools over newline-delimited JSON-RPC 2.0 on stdio. The implementation is a minimal hand-written server (protocol `2025-11-25`): `initialize`, `ping`, `tools/list`, `tools/call`, notification handling, and spec-shaped errors — zero runtime dependencies.
 
-Tools: `toolars_hash`, `toolars_base64_encode`, `toolars_base64_decode`, `toolars_jwt_decode`, `toolars_uuid_generate`, `toolars_ulid_generate`, `toolars_timestamp_convert`, `toolars_cron_explain`, `toolars_url_encode`, `toolars_url_decode`.
+Tools: `toolars_hash`, `toolars_base64_encode`, `toolars_base64_decode`, `toolars_jwt_decode`, `toolars_uuid_generate`, `toolars_ulid_generate`, `toolars_timestamp_convert`, `toolars_cron_explain`, `toolars_url_encode`, `toolars_url_decode`, `toolars_prompt_log_sanitize`, `toolars_token_count`, `toolars_json_to_types`.
 
 `toolars_hash` takes an optional `algorithm` argument limited to the six digests the website ships (`md5`, `sha1`, `sha224`, `sha256`, `sha384`, `sha512`); it defaults to `sha256`. The schema enum rejects anything else with a JSON-RPC `-32602` error before the handler runs.
 
