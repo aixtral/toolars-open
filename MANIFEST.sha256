@@ -1,17 +1,17 @@
 # Toolars open-source distribution manifest
-# generated: 2026-11-26T17:11:03.754Z
-# files: 66
-# bytes: 533057
+# generated: 2026-11-27T01:38:20.899Z
+# files: 72
+# bytes: 625646
 # canonical harness: scripts/capture-privacy-proof.mjs
 # harness patches: usage-header, configuration-block, fixture-path, harness-metadata, crypto-import
 
 6b6d10ab9c23b2e4debd578dce164e7913efb5c1aaa1bbb36e38415b259e8b5a  .github/ISSUE_TEMPLATE/chain-recipe.md
-dcfd341929d8fa6f3931d475e96100d594b1fa9de1d3bcacf7400b78e920c89a  .github/workflows/privacy-proof.yml
+267a4d53383e8e81c4379ba0fcb1b4518ebcf904863e42103d5e1df05238ecc9  .github/workflows/privacy-proof.yml
 a78f055390a5228a8ee2185acb4914d367adfe1985f52211a87fe03634c8a373  .gitignore
 b6db198713b0ef5eee33efdc00693e7e8d6837250fd0b7b362534ffb89f2ad81  LICENSE
-cdc50bdb2caed0eadd40bf65201003cb239e9ff2c04cc7db8ca153f4dd4383ab  README.md
+8ffb18b3f7cee7958a3a9ffbe19a04f451ad049c98116ae2a65832bb15f9d358  README.md
 3173b868cecd03ccfeb585ebd47da04171b500d75e52088a54dec257ea5ec2bd  SECURITY.md
-3cbcb16f27329556ae2b4c175a5d3220e05fee04c45a4cbc37c4c61bf7b4248e  THIRD-PARTY.md
+f76d589227a3386c5c0835c6a55ee78c103330b56570185e15d7581eaa9c0f52  THIRD-PARTY.md
 21acf22217e3d57356d067532f5754c21e6012ffcd4dc30bbe2a3c5e1cf460b8  evidence-harness/README.md
 4115805d8ee2f47ec04b482014e5e4bfa3608b617bb4455d61e68c72e2ea2e8f  evidence-harness/capture-privacy-proof.mjs
 2d5c73d21d1a3949c83a9413ced4af68d9ffb5d70f2c97ba0933eada201598e3  evidence-harness/fixtures/PROVENANCE.md
@@ -70,4 +70,10 @@ a73509db8482820cb70a6286d468c27fafcea7bd0d90c967fdf0b23d35b3e7ff  packages/local
 2d7537fd8b47af7f6027b895ed099fe1cba37f369f8b229bc2d7da10ff3ae074  packages/local-tools/test/interfaces.test.mjs
 e004d11f015d3bbb133cd0411a44d3a534d50f35deba1b7abb62cb84a0271917  packages/local-tools/vendor/features/tool-runtime/native-coding/definitions.ts
 acadd29623ccdec1c1bb18fc28a3246fdebde62e7b21e4c10638e5ef6940d43e  packages/local-tools/vendor/features/tool-runtime/native-coding/json-tree.ts
-c78a2f1d68fed3946c929fd90fead2a55203e61055483c122c410089759fcd42  server.json
+b6db198713b0ef5eee33efdc00693e7e8d6837250fd0b7b362534ffb89f2ad81  packages/mcp/LICENSE
+298d778473e9809902ceea031ff6abfab68b190aa2220f7d4a98f2b714c9f127  packages/mcp/README.md
+7cd105fbad92a3c04b9f709d08f03839c2da97b51149292207a6554c84a2df23  packages/mcp/build.mjs
+3825fdc1c12b59e8a7035d0bd16e82d8c1aa3bf0a57ced4fbc5d0b2bf4ef8803  packages/mcp/dist/mcp.mjs
+c783d0e0847855a513dc89320f19a64378e9e74cf5aa510205b176858a43adf2  packages/mcp/package.json
+8f450cf436aee10d13aa51e5a827738397f13a87da0feecfc896507c29b02635  packages/mcp/test/package.test.mjs
+b37740dd8e50cebea0d931716d8c5f766aba58b13dce755b56efac9967db3c0a  server.json

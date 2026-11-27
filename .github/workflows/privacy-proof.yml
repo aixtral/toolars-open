@@ -1,7 +1,7 @@
 # Continuous verification for the public Toolars distribution.
 #
 # Two jobs, both free on a public repository:
-#   - packages: rebuilds both Node packages from this tree alone and re-runs
+#   - packages: rebuilds all Node packages from this tree alone and re-runs
 #     their test vectors, proving the export is self-contained.
 #   - privacy-proof: runs the evidence harness against the live site. The
 #     badge is green only when the last run's receipt says `verified`.
@@ -45,6 +45,11 @@ jobs:
         working-directory: packages/cli
         run: |
           npm install --no-audit --no-fund
+          npm run build
+          npm test
+      - name: Build and test @toolars/mcp packed artifact
+        working-directory: packages/mcp
+        run: |
           npm run build
           npm test
       - name: Build and test @toolars/local-tools

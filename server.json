@@ -8,34 +8,16 @@
     "source": "github"
   },
   "websiteUrl": "https://toolars.com",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "@toolars/cli",
-      "version": "0.2.0",
+      "identifier": "@toolars/mcp",
+      "version": "0.2.1",
       "transport": {
         "type": "stdio"
       },
-      "runtimeHint": "npx",
-      "packageArguments": [
-        {
-          "type": "positional",
-          "value": "-y"
-        },
-        {
-          "type": "positional",
-          "value": "-p"
-        },
-        {
-          "type": "positional",
-          "value": "@toolars/cli"
-        },
-        {
-          "type": "positional",
-          "value": "toolars-mcp"
-        }
-      ]
+      "runtimeHint": "npx"
     }
   ]
 }

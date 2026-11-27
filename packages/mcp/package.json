@@ -1,0 +1,48 @@
+{
+  "name": "@toolars/mcp",
+  "version": "0.2.1",
+  "description": "Single-entry local stdio MCP server for Toolars developer utilities (14 offline tools). Zero runtime dependencies, network access, or telemetry.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "toolars-mcp-server": "dist/mcp.mjs"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "toolars",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "stdio",
+    "local-first",
+    "privacy",
+    "prompt-sanitizer",
+    "token-counter",
+    "json-to-typescript",
+    "zod"
+  ],
+  "homepage": "https://github.com/aixtral/toolars-open/tree/main/packages/mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aixtral/toolars-open.git",
+    "directory": "packages/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/aixtral/toolars-open/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "mcpName": "io.github.aixtral/toolars",
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "npm run build",
+    "test": "node --test test/*.test.mjs"
+  }
+}

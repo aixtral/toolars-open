@@ -13,7 +13,7 @@ in the private repository; nothing here is built or bundled into the website.
 
 Every push and every day at 03:17 UTC, the
 [Privacy proof workflow](https://github.com/aixtral/toolars-open/actions/workflows/privacy-proof.yml)
-rebuilds both packages from this tree alone, re-runs their test vectors, and
+rebuilds all packages from this tree alone, re-runs their test vectors, and
 re-captures the privacy-proof receipt against the live site. The badge is
 green only when the latest receipt's outcome is `verified`.
 
@@ -32,6 +32,7 @@ anything into a red badge.
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `evidence-harness/`     | A runnable harness that drives the **public website** in headless Chromium and records every network request, including dedicated Web Worker fetches. It is the tool behind the claim that files never leave the browser.              |
 | `packages/cli/`         | `@toolars/cli` — a local stdio CLI and MCP server (hash, base64, JWT decode, UUID/ULID, timestamp, cron, URL encode/decode, prompt/log sanitizer, LLM token counter, JSON to TypeScript/Zod), shipped as a prebuilt bundle in `dist/`. |
+| `packages/mcp/`         | `@toolars/mcp` — single-entry stdio MCP package (`npx -y @toolars/mcp@0.2.1`) shipping a byte-identical copy of `packages/cli/dist/mcp.mjs` (14 offline tools) for plain `npx` and MCP Registry one-click installs.                    |
 | `packages/local-tools/` | `@toolars/local-tools` — a smaller local stdio CLI and MCP server (JSON formatting, SHA-256), shipped as runnable source.                                                                                                              |
 
 All of it is MIT-licensed (see `LICENSE`). `THIRD-PARTY.md` states the exact
@@ -72,7 +73,8 @@ The run writes `privacy-proof-receipt.json` and exits non-zero if an unexpected 
 canary marker, or if any request uploads data. Disclosed shell requests are counted
 separately. A missing or changing release identity also prevents a verified result.
 
-Both packages are published on npm under the `@toolars` scope:
+All three packages are published on npm under the `@toolars` scope:
+`npx -y @toolars/mcp@0.2.1` runs the single-entry stdio MCP server (`toolars-mcp-server`),
 `npm install -g @toolars/cli` gives you `toolars` + `toolars-mcp`, and
 `npm install -g @toolars/local-tools` gives you `toolars-local` +
 `toolars-local-mcp`. The bins do not collide.
@@ -116,7 +118,7 @@ bundles and local-tools generated core. Compare executable content separately
 from these comments; a rebuild is not claimed to reproduce the original
 manifest byte for byte.
 
-Both packages are local-stdio only. Their inputs and results enter the calling
+All packages are local-stdio only. Their inputs and results enter the calling
 client's context and may reach that client's model provider; the website's
 privacy promise does not extend to the client. Each package's README states
 this scope.
