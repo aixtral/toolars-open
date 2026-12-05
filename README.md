@@ -1,39 +1,54 @@
-# Toolars open-source distribution
+# Toolars Open
 
-[![Privacy proof](https://github.com/aixtral/toolars-open/actions/workflows/privacy-proof.yml/badge.svg)](https://github.com/aixtral/toolars-open/actions/workflows/privacy-proof.yml)
+An open-source test harness for checking whether [Toolars](https://toolars.com/) uploads files during browser-based processing. Run it against the live site with synthetic inputs and get a JSON receipt tied to the deployment you tested.
 
-Use [Toolars online](https://toolars.com/) for PDF, image, text,
-and developer tools directly in your browser.
+**What we observed.** All six scenarios completed with zero observed uploads, zero test markers in requests, and zero unexpected cross-origin requests. Each result applies to the measured steps in headless Chromium with service workers disabled. The harness records request metadata, including requests from dedicated Web Workers. [Example JSON receipt](https://github.com/aixtral/toolars-open/blob/main/evidence-harness/receipts/2026-09-27-release-167525f512a4fa8a.json) · [CI runs and recent receipts](https://github.com/aixtral/toolars-open/actions/workflows/privacy-proof.yml)
 
-This directory is the source of truth for the code Toolars publishes publicly.
-It is assembled into a distributable tree by `scripts/export-open-source.mjs`
-in the private repository; nothing here is built or bundled into the website.
+**Use Toolars in an MCP client.** Launch the local stdio server with `npx -y @toolars/mcp@0.2.1`. It exposes 14 offline developer tools. Your MCP client may send tool inputs and results to its model provider. [Client setup](https://github.com/aixtral/toolars-open/blob/main/packages/mcp/README.md#run) · [Official MCP Registry record](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.aixtral%2Ftoolars/versions)
+
+## Six scenarios tested on the live site
+
+| Scenario | What the harness exercises |
+|---|---|
+| PNG → JPEG | Convert and download a JPEG after warm-up. |
+| HEIC → JPEG | Convert and download a JPEG after the decoder loads on the first run. |
+| Image OCR | Run English and Simplified Chinese recognition, check the resulting text, and check where the language packs load from. |
+| PDF rotation | Rotate the bundled sample and download the result. |
+| CSV → XLSX | Deduplicate a synthetic CSV, hand it off to the Excel converter in the same tab, and download the XLSX. |
+| Custom text chain | Run two transformations and verify the copied result. |
+
+## Run the check yourself
+
+From the repository root, use Node.js `>=24.15.0 <25`.
+
+```bash
+cd evidence-harness
+npm install
+npx playwright install chromium
+npm run verify -- --base-url https://toolars.com
+node verify-live-privacy-proof.mjs --receipt privacy-proof-receipt.json
+```
+
+The capture writes `privacy-proof-receipt.json`. The final command checks that the receipt still matches the live deployment. A `violation` records an observed boundary crossing. An `inconclusive` result means the run could not establish a result for one or more scenarios. [Measurement details](https://github.com/aixtral/toolars-open/tree/main/evidence-harness)
 
 ## Continuous verification
 
-Every push and every day at 03:17 UTC, the
-[Privacy proof workflow](https://github.com/aixtral/toolars-open/actions/workflows/privacy-proof.yml)
-rebuilds all packages from this tree alone, re-runs their test vectors, and
-re-captures the privacy-proof receipt against the live site. The badge is
-green only when the latest receipt's outcome is `verified`.
+[![Privacy proof](https://github.com/aixtral/toolars-open/actions/workflows/privacy-proof.yml/badge.svg)](https://github.com/aixtral/toolars-open/actions/workflows/privacy-proof.yml)
 
-A failed run is not automatically a privacy finding. The harness distinguishes
-two outcomes: `violation` means a measured request crossed the
-local-processing boundary (the workflow fails on the first attempt, without
-retrying); `inconclusive` means the run could not be completed — usually a
-network problem between the runner and the site — and says nothing about the
-site in either direction. Inconclusive runs are retried; a persistent one
-fails the job with an explicit notice. Read the run log before reading
-anything into a red badge.
+The workflow runs on pushes to `main`, on pull requests, and on a daily schedule
+at 03:17 UTC. It rebuilds the packages, runs their tests, and captures a new
+receipt against the live site. It retries inconclusive captures and fails
+immediately on observed violations. The run log and receipt show the reason
+for a failure.
 
 ## What is published
 
-| Path                    | What it is                                                                                                                                                                                                                             |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `evidence-harness/`     | A runnable harness that drives the **public website** in headless Chromium and records every network request, including dedicated Web Worker fetches. It is the tool behind the claim that files never leave the browser.              |
-| `packages/cli/`         | `@toolars/cli` — a local stdio CLI and MCP server (hash, base64, JWT decode, UUID/ULID, timestamp, cron, URL encode/decode, prompt/log sanitizer, LLM token counter, JSON to TypeScript/Zod), shipped as a prebuilt bundle in `dist/`. |
-| `packages/mcp/`         | `@toolars/mcp` — single-entry stdio MCP package (`npx -y @toolars/mcp@0.2.1`) shipping a byte-identical copy of `packages/cli/dist/mcp.mjs` (14 offline tools) for plain `npx` and MCP Registry one-click installs.                    |
-| `packages/local-tools/` | `@toolars/local-tools` — a smaller local stdio CLI and MCP server (JSON formatting, SHA-256), shipped as runnable source.                                                                                                              |
+| Path | What it is |
+|---|---|
+| [`evidence-harness/`](evidence-harness/) | The browser test harness and sample receipts. |
+| [`packages/cli/`](packages/cli/README.md#installing-from-npm) | `@toolars/cli`, the CLI and stdio MCP server for hashing, Base64, JWT decoding, UUID/ULID, timestamps, cron, URL encoding, prompt and log sanitizing, token counts, and JSON-to-TypeScript/Zod conversion. |
+| [`packages/mcp/`](packages/mcp/) | `@toolars/mcp`, the single-entry stdio package. It ships a byte-identical copy of `packages/cli/dist/mcp.mjs`. |
+| [`packages/local-tools/`](packages/local-tools/) | `@toolars/local-tools`, a smaller CLI and stdio MCP server for JSON formatting and SHA-256, shipped as runnable source. |
 
 All of it is MIT-licensed (see `LICENSE`). `THIRD-PARTY.md` states the exact
 scope and lists third-party components.
@@ -59,25 +74,6 @@ That boundary is the point: the harness verifies **the deployed site**, so
 independent verification does not require the site's source. See
 `evidence-harness/README.md` for exactly what the harness does and does not
 prove.
-
-## Verifying the local-processing claim yourself
-
-```bash
-cd evidence-harness
-npm install
-npx playwright install chromium
-npm run verify -- --base-url https://toolars.com
-```
-
-The run writes `privacy-proof-receipt.json` and exits non-zero if an unexpected request leaves the site's origin, if any request carries the
-canary marker, or if any request uploads data. Disclosed shell requests are counted
-separately. A missing or changing release identity also prevents a verified result.
-
-All three packages are published on npm under the `@toolars` scope:
-`npx -y @toolars/mcp@0.2.1` runs the single-entry stdio MCP server (`toolars-mcp-server`),
-`npm install -g @toolars/cli` gives you `toolars` + `toolars-mcp`, and
-`npm install -g @toolars/local-tools` gives you `toolars-local` +
-`toolars-local-mcp`. The bins do not collide.
 
 ## Running the CLI and MCP server
 

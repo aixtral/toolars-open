@@ -1,7 +1,7 @@
 # Toolars open-source distribution manifest
-# generated: 2026-11-27T01:38:20.899Z
+# generated: 2026-12-05T07:20:38.151Z
 # files: 72
-# bytes: 625646
+# bytes: 625569
 # canonical harness: scripts/capture-privacy-proof.mjs
 # harness patches: usage-header, configuration-block, fixture-path, harness-metadata, crypto-import
 
@@ -9,7 +9,7 @@
 267a4d53383e8e81c4379ba0fcb1b4518ebcf904863e42103d5e1df05238ecc9  .github/workflows/privacy-proof.yml
 a78f055390a5228a8ee2185acb4914d367adfe1985f52211a87fe03634c8a373  .gitignore
 b6db198713b0ef5eee33efdc00693e7e8d6837250fd0b7b362534ffb89f2ad81  LICENSE
-8ffb18b3f7cee7958a3a9ffbe19a04f451ad049c98116ae2a65832bb15f9d358  README.md
+b662b7cb3507b9d30d45f5f9ed39baf45d8c16fe559dc3c1136600a6b891788a  README.md
 3173b868cecd03ccfeb585ebd47da04171b500d75e52088a54dec257ea5ec2bd  SECURITY.md
 f76d589227a3386c5c0835c6a55ee78c103330b56570185e15d7581eaa9c0f52  THIRD-PARTY.md
 21acf22217e3d57356d067532f5754c21e6012ffcd4dc30bbe2a3c5e1cf460b8  evidence-harness/README.md
